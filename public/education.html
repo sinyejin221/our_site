@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>정신건강 교육 영상 — 심리 자기점검</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>심리 자기점검 웹서비스</strong>
+      <div class="links">
+        <a href="/index.html">홈</a>
+        <a href="/assessment.html">검사하기</a>
+        <a href="/result.html">결과·보고서</a>
+        <a href="/education.html">교육 영상</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1분 정신건강 교육 영상 (FR-16)</h2>
+      <div id="video-list">불러오는 중...</div>
+    </section>
+  </main>
+
+  <script>
+    async function loadVideos() {
+      const res = await fetch('/api/results?type=videos');
+      const data = await res.json();
+      const videos = data.videos || [];
+      document.getElementById('video-list').innerHTML = videos.map((v) => `
+        <div class="question-item">
+          <strong>[${v.topic}] ${v.title}</strong> (${v.duration_sec}초)
+          <p><small>영상 URL: ${v.video_url}</small></p>
+        </div>
+      `).join('') || '등록된 영상이 없습니다.';
+    }
+    loadVideos();
+  </script>
+</body>
+</html>

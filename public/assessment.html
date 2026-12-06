@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>검사 진행 — 심리 자기점검</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>심리 자기점검 웹서비스</strong>
+      <div class="links">
+        <a href="/index.html">홈</a>
+        <a href="/assessment.html">검사하기</a>
+        <a href="/result.html">결과·보고서</a>
+        <a href="/education.html">교육 영상</a>
+        <a href="/auth.html">로그인·가입</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <div class="disclaimer">
+      진단이 아닌 자기이해용 참고 정보입니다. 비로그인 방문자의 응답은 개인식별정보 없이 익명 ID로 저장되며, 원하시면 저장 없이 1회 체험도 가능합니다.
+    </div>
+
+    <section class="card" id="step-setup">
+      <h2>1. 기본 정보 및 척도 선택</h2>
+      <label for="age-input">나이 (인구통계학적 정보, 선택)</label>
+      <input id="age-input" type="number" min="18" max="120" placeholder="예: 24" />
+
+      <label for="scale-select">진행할 척도 선택</label>
+      <select id="scale-select"></select>
+
+      <div id="scale-citation" class="disclaimer" style="margin-top: 12px;"></div>
+
+      <label style="display:flex; align-items:center; gap:8px; font-weight:400;">
+        <input type="checkbox" id="skip-save" style="width:auto;" />
+        저장하지 않고 브라우저에서 1회 체험만 하기 (비동의 방문자용)
+      </label>
+
+      <button class="btn" id="start-btn" style="margin-top: 14px;">검사 시작 (1페이지 1척도)</button>
+    </section>
+
+    <section class="card hidden" id="step-questions">
+      <h2 id="q-title"></h2>
+      <p id="q-desc"></p>
+      <form id="scale-form">
+        <div id="questions-container"></div>
+        <button type="submit" class="btn" style="margin-top: 16px;">응답 제출 및 결과 보기</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    let scales = [];
+    let currentScale = null;
+
+    async function loadScales() {
+      const res = await fetch('/api/submit?scales=1');
+      const data = await res.json();
+      scales = data.scales || [];
+      const select = document.getElementById('scale-select');
+      select.innerHTML = scales.map((s) => `<option value="${s.id}">${s.title}</option>`).join('');
+      updateCitation();
+    }
+
+    function updateCitation() {
+      const id = document.getElementById('scale-select').value;
+      const s = scales.find((x) => x.id === id);
+      if (s) {
+        document.getElementById('scale-citation').innerHTML =
+          `<strong>출처·설명:</strong> ${s.description}<br><small>출처: ${s.citation} (${s.version})</small>`;
+      }
+    }
+
+    document.getElementById('scale-select').addEventListener('change', updateCitation);
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      const id = document.getElementById('scale-select').value;
+      currentScale = scales.find((x) => x.id === id);
+      if (!currentScale) return;
+
+      document.getElementById('step-setup').classList.add('hidden');
+      document.getElementById('step-questions').classList.remove('hidden');
+      document.getElementById('q-title').textContent = currentScale.title;
+      document.getElementById('q-desc').textContent = currentScale.description;
+
+      const container = document.getElementById('questions-container');
+      container.innerHTML = currentScale.questions.map((q, idx) => {
+        let opts = '';
+        for (let v = currentScale.min_val; v <= currentScale.max_val; v++) {
+          opts += `<label><input type="radio" name="q_${idx}" value="${v}" required /> ${v}점</label>`;
+        }
+        return `<div class="question-item"><div><strong>${q.index}.</strong> ${q.text}</div><div class="options-row">${opts}</div></div>`;
+      }).join('');
+    });
+
+    document.getElementById('scale-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const raw_answers = currentScale.questions.map((_, idx) => {
+        const checked = document.querySelector(`input[name="q_${idx}"]:checked`);
+        return Number(checked.value);
+      });
+
+      const userId = localStorage.getItem('psy_user_id') || null;
+      const age = document.getElementById('age-input').value;
+      const skipSave = document.getElementById('skip-save').checked;
+
+      const res = await fetch('/api/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scale_id: currentScale.id,
+          raw_answers,
+          user_id: userId,
+          demographics: age ? { age: Number(age) } : {},
+          skip_save: skipSave
+        })
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        alert(result.error || '제출 중 오류가 발생했습니다.');
+        return;
+      }
+      if (result.user_id && !userId) {
+        localStorage.setItem('psy_user_id', result.user_id);
+      }
+      localStorage.setItem('psy_last_result', JSON.stringify(result));
+      window.location.href = '/result.html';
+    });
+
+    loadScales();
+  </script>
+</body>
+</html>

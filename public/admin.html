@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>관리자·스태프 대시보드 — 심리 자기점검</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>관리자·스태프 전용 (테스트)</strong>
+      <div class="links">
+        <a href="/index.html">홈</a>
+        <a href="/assessment.html">검사하기</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>기술통계 및 비식별 데이터 다운로드</h2>
+      <div id="stats-box">불러오는 중...</div>
+      <a class="btn" href="/api/admin?action=export_csv" id="csv-btn" style="margin-top:12px;">비식별 CSV 다운로드</a>
+    </section>
+  </main>
+
+  <script>
+    async function loadAdmin() {
+      const res = await fetch('/api/admin?action=summary', {
+        headers: { 'x-user-role': 'admin' }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('stats-box').textContent = data.error;
+        return;
+      }
+      const s = data.stats;
+      document.getElementById('stats-box').innerHTML = s.suppressed
+        ? `<p>총 응답 수: ${s.count}건 (5건 미만은 개인 특정 방지를 위해 평균·표준편차 숨김)</p>`
+        : `<p>총 응답 수: ${s.count}건 · 평균(M): ${s.mean} · 표준편차(SD): ${s.sd} (범위 ${s.min}~${s.max})</p>`;
+    }
+
+    document.getElementById('csv-btn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/admin?action=export_csv', {
+        headers: { 'x-user-role': 'admin' }
+      });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'responses_deidentified.csv';
+      a.click();
+    });
+
+    loadAdmin();
+  </script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>결과 및 피드백 — 심리 자기점검</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>심리 자기점검 웹서비스</strong>
+      <div class="links">
+        <a href="/index.html">홈</a>
+        <a href="/assessment.html">검사하기</a>
+        <a href="/result.html">결과·보고서</a>
+        <a href="/education.html">교육 영상</a>
+        <a href="/auth.html">로그인·가입</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <div id="crisis-banner" class="crisis-box hidden"></div>
+
+    <div class="disclaimer">
+      <strong>비진단 안내:</strong> 이 결과는 의학적 진단이 아닌 자기이해용 참고 정보입니다. 절단점 출처 확정 전까지는 점수만 표시됩니다.
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('tab-score', this)">점수 결과</button>
+      <button class="tab-btn" onclick="showTab('tab-history', this)">누적 보고서(회원)</button>
+      <button class="tab-btn" onclick="showTab('tab-share', this)">선택 공유</button>
+      <button class="tab-btn" onclick="showTab('tab-questions', this)">심층 질문</button>
+    </div>
+
+    <section class="card" id="tab-score">
+      <h2>최근 검사 결과</h2>
+      <div id="score-content">최근 검사 결과가 없습니다. <a href="/assessment.html">검사하기</a>로 이동해 주세요.</div>
+    </section>
+
+    <section class="card hidden" id="tab-history">
+      <h2>시계열 누적 보고서</h2>
+      <div id="history-content">불러오는 중...</div>
+    </section>
+
+    <section class="card hidden" id="tab-share">
+      <h2>결과 선택 공유 (FR-14)</h2>
+      <p>공유할 항목만 선택해 만료(7일) 링크를 생성할 수 있습니다. 원문항 응답과 이메일은 포함되지 않습니다.</p>
+      <button class="btn" id="create-share-btn">공유 링크 생성</button>
+      <p id="share-output" style="margin-top:12px; word-break:break-all;"></p>
+    </section>
+
+    <section class="card hidden" id="tab-questions">
+      <h2>연구실 운영진 심층 질문 (FR-19)</h2>
+      <div id="deep-questions-content">전달된 질문이 없습니다.</div>
+    </section>
+  </main>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('main > section').forEach((el) => el.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    const last = JSON.parse(localStorage.getItem('psy_last_result') || 'null');
+    if (last) {
+      if (last.is_crisis && last.crisis_info) {
+        const banner = document.getElementById('crisis-banner');
+        banner.classList.remove('hidden');
+        banner.innerHTML = `<h3>즉시 도움이 필요하신가요?</h3><p>${last.crisis_info.notice}</p><ul>` +
+          last.crisis_info.contacts.map((c) => `<li><strong>${c.name}</strong>: ${c.number} (${c.note})</li>`).join('') +
+          '</ul>';
+      }
+
+      document.getElementById('score-content').innerHTML = `
+        <p><strong>척도:</strong> ${last.scale_id} (${last.scale_version})</p>
+        <p><strong>계산된 점수:</strong> <span style="font-size:1.4rem; color:#2b6cb0;">${last.total_score}</span></p>
+        <p><strong>저장 여부:</strong> ${last.saved ? '저장됨 (시점 #' + last.time_point + ')' : '저장 안 함 (1회 체험)'}</p>
+      `;
+    }
+
+    async function loadHistory() {
+      const userId = localStorage.getItem('psy_user_id');
+      if (!userId) {
+        document.getElementById('history-content').textContent = '기록이 없습니다.';
+        return;
+      }
+      const res = await fetch(`/api/results?user_id=${encodeURIComponent(userId)}`);
+      const data = await res.json();
+      if (data.responses && data.responses.length > 0) {
+        document.getElementById('history-content').innerHTML = '<ul>' +
+          data.responses.map((r) => `<li>시점 #${r.time_point} · ${r.scale_id} · 점수: <strong>${r.total_score}</strong> (${r.created_at.slice(0, 10)})</li>`).join('') +
+          '</ul>';
+      } else {
+        document.getElementById('history-content').textContent = '누적 기록이 없습니다.';
+      }
+      if (data.deep_questions && data.deep_questions.length > 0) {
+        document.getElementById('deep-questions-content').innerHTML = '<ul>' +
+          data.deep_questions.map((q) => `<li>${q.content} <small>(${q.created_at.slice(0, 10)})</small></li>`).join('') +
+          '</ul>';
+      }
+    }
+
+    document.getElementById('create-share-btn').addEventListener('click', async () => {
+      if (!last || !last.response_id) {
+        alert('저장된 최근 결과가 있어야 공유 링크를 만들 수 있습니다.');
+        return;
+      }
+      const res = await fetch('/api/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          response_id: last.response_id,
+          scale_id: last.scale_id,
+          total_score: last.total_score
+        })
+      });
+      const data = await res.json();
+      document.getElementById('share-output').textContent =
+        `공유 토큰: ${data.share_token} (만료: ${data.expires_at.slice(0, 10)}) — /api/results?share_token=${data.share_token}`;
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>

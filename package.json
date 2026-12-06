@@ -1,0 +1,13 @@
+{
+  "name": "psy-self-assessment-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "심리 자기점검 및 모니터링 웹서비스 (PRD v0.1 기반)",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  }
+}

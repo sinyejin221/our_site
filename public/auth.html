@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>로그인 및 회원가입 — 심리 자기점검</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>심리 자기점검 웹서비스</strong>
+      <div class="links">
+        <a href="/index.html">홈</a>
+        <a href="/assessment.html">검사하기</a>
+        <a href="/result.html">결과·보고서</a>
+        <a href="/education.html">교육 영상</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>로그인</h2>
+      <form id="login-form">
+        <label>이메일</label>
+        <input type="email" id="login-email" required />
+        <label>비밀번호</label>
+        <input type="password" id="login-pw" required />
+        <button type="submit" class="btn" style="margin-top:12px;">로그인</button>
+      </form>
+      <button id="logout-btn" class="btn btn-secondary" style="margin-top:10px;">로그아웃</button>
+      <button id="withdraw-btn" class="btn btn-danger" style="margin-top:10px;">회원 탈퇴</button>
+    </section>
+
+    <section class="card">
+      <h2>회원가입 (최소 정보 수집)</h2>
+      <p><small>전화번호·실명·학번은 수집하지 않습니다. 비밀번호 찾기용 이메일만 받습니다.</small></p>
+      <form id="signup-form">
+        <label>아이디(별명)</label>
+        <input type="text" id="su-nick" required />
+        <label>이메일</label>
+        <input type="email" id="su-email" required />
+        <label>비밀번호</label>
+        <input type="password" id="su-pw" required />
+        <label style="display:flex; align-items:center; gap:8px; font-weight:400; margin-top:12px;">
+          <input type="checkbox" id="su-consent" required style="width:auto;" />
+          [필수] 개인정보 수집·이용에 동의합니다.
+        </label>
+        <button type="submit" class="btn" style="margin-top:12px;">가입하기</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'signup',
+          nickname: document.getElementById('su-nick').value,
+          email: document.getElementById('su-email').value,
+          password: document.getElementById('su-pw').value,
+          consent_agreed: document.getElementById('su-consent').checked
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error);
+      localStorage.setItem('psy_user_id', data.user_id);
+      alert('가입이 완료되었습니다.');
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'login',
+          email: document.getElementById('login-email').value,
+          password: document.getElementById('login-pw').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error);
+      localStorage.setItem('psy_user_id', data.user_id);
+      alert(`${data.nickname}님 로그인되었습니다.`);
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      localStorage.removeItem('psy_user_id');
+      alert('로그아웃되었습니다.');
+    });
+
+    document.getElementById('withdraw-btn').addEventListener('click', async () => {
+      const user_id = localStorage.getItem('psy_user_id');
+      if (!user_id) return alert('로그인 상태가 아닙니다.');
+      if (!confirm('정말 탈퇴하고 데이터를 삭제하시겠습니까?')) return;
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'withdraw', user_id })
+      });
+      const data = await res.json();
+      localStorage.removeItem('psy_user_id');
+      alert(data.message);
+    });
+  </script>
+</body>
+</html>
